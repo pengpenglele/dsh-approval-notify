@@ -46,7 +46,7 @@ export const Config = z.object({
 
   cooldownSec: z.number().min(0).max(600).default(20).volatile(),
   debounceMs: z.number().min(0).max(5000).default(500).volatile(),
-  duration: z.union(['long', 'short']).default('long').volatile(),
+  duration: z.union(['long', 'short']).default('short').volatile(),
   silent: z.boolean().default(false).volatile(),
   maxInflight: z.number().min(1).max(10).default(3).volatile(),
 
@@ -138,8 +138,7 @@ export function apply(ctx, config = {}) {
         router.lastResult = {
           at: new Date().toISOString(),
           scene,
-          ok: result.ok,
-          ...result.ok ? {} : { error: result.error },
+          ...result,
         }
         return result
       },

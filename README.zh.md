@@ -9,6 +9,7 @@
 DeepSeek Harness（DSH）桌面版插件：在**需要你授权**、**等你回答/审阅**、**一轮任务结束**时发送 **Windows 原生 Toast 通知**，通知里带完整原因；所有开关在 DSH 的 **插件** 页里图形化配置，保存即生效，无需重启。
 
 - 通知通道：Windows PowerShell 5.1 的 WinRT Toast，来源显示 **DeepSeek Harness**（AUMID `com.deepseek.dsh`），进 Windows 通知中心。
+- DSH 窗口在前台时跳过系统横幅。切到其他应用或最小化后，默认发送短横幅。
 - 通知里的「会话」显示**会话标题**（没有标题时用工作区目录名），不显示 session id。
 - 只读监听会话事件，不注册 `approval/request` / `user-questions/request` waterfall，不参与审批和作答。
 - 任何一个场景都能单独关闭；审批类还能按工具名白名单过滤。
@@ -70,14 +71,14 @@ DeepSeek Harness（DSH）桌面版插件：在**需要你授权**、**等你回�
 
 ## 自测
 
-1. 打开设置页 → 诊断 → 选择场景 → **发送测试通知**：应弹出对应样式的通知，页面显示成功/失败原因。
-2. 真实场景：让 agent 执行一次需要升级权限的操作（例如写工作区外的文件）→ 审批面板出现约 0.5 秒后收到通知。
+1. 打开设置页 → 诊断 → 选择场景 → **发送测试通知**。保持 DSH 在前台时，页面应显示已跳过。
+2. 启动一个任务，在任务结束前切到其他应用或最小化 DSH。Windows 应显示短横幅并自动收起。
 3. 也可以不用 DSH，直接验证通道（普通 PowerShell）：
 
 ```powershell
 $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
 $task = Join-Path $env:TEMP "dsh-toast-test.json"
-'{"title":"测试","body":"通道正常","appId":"com.deepseek.dsh","duration":"long","silent":false}' | Set-Content $task -Encoding UTF8
+'{"title":"测试","body":"通道正常","appId":"com.deepseek.dsh","duration":"short","silent":false}' | Set-Content $task -Encoding UTF8
 & $ps -NoProfile -ExecutionPolicy Bypass `
   -File "$env:USERPROFILE\.dsh\profiles\desktop\node_modules\dsh-win-approval-notify\lib\toast.ps1" `
   -TaskFile $task
@@ -90,7 +91,7 @@ $task = Join-Path $env:TEMP "dsh-toast-test.json"
 - **完全没通知**：确认设置页总开关和对应场景开关都开着；Windows 通知总开关、专注助手；应用是否已重启（安装后第一次必须重启）。
 - **通知中心里有、但没有横幅弹出来**：Windows 设置 → 系统 → 通知 → 找到「DeepSeek Harness」→ 把「显示通知横幅」关一下再打开。这一步会重新把应用的横幅开关写进系统，实测能修好「通知进了中心但不弹横幅」。
 - **日志**：`%TEMP%\dsh-win-approval-notify\notify.log`，记录投递/跳过/失败；Toast 自身失败时 `%TEMP%\dsh-win-approval-notify\toast-error.log` 记录 HRESULT；`%TEMP%\dsh-win-approval-notify\diag.log` 记录系统对这个应用返回的通知状态（`Enabled` / 空），排查横幅问题用。
-- **Toast 被拒**：日志出现 `toast rejected`，插件会尝试弹一个原生置顶卡片兜底；多为 AUMID 未注册或系统通知被关，可在设置页把 AUMID 留空（用默认）或检查 Windows 通知设置。
+- **发送失败**：在日志里查找 `toast failed`，再检查 Windows 通知设置或插件内的 AUMID（应用标识）。
 - **后台任务也在提醒**：设置页 → 触发与节奏 → 打开「后台任务不提醒」（默认已开）。子代理和 dsh-mnemon 的记忆整理都属于这类。
 - **配置页没出现**：确认 profile 已重启、行 `approval-notify` 处于启用状态；旧版 DSH 没有 `plugins.row.config` slot，此时只能改 `cordis.patch.yml`（功能不受影响）。
 

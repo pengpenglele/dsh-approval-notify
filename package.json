@@ -56,7 +56,7 @@
     "@deepseek-ai/schemastery": "^3.18.5"
   },
   "scripts": {
-    "test": "node test/plugin.test.mjs && node test/smoke.test.mjs && node test/client.test.mjs"
+    "test": "node test/plugin.test.mjs && node test/smoke.test.mjs && node test/client.test.mjs && node test/notifications.test.mjs"
   },
   "dsh": {
     "engines": {

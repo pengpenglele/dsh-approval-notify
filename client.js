@@ -32,7 +32,7 @@ window.__ModuleLoader__.load({
       notifyTurnMaxTokens: true,
       cooldownSec: 20,
       debounceMs: 500,
-      duration: 'long',
+      duration: 'short',
       silent: false,
       maxInflight: 3,
       includeReason: true,
@@ -86,7 +86,7 @@ window.__ModuleLoader__.load({
       maxInflightHint: 'Extra notifications beyond this are skipped and logged.',
       appearanceTitle: 'Appearance',
       duration: 'Toast duration',
-      durationHint: 'Long stays about 25 seconds, short about 5.',
+      durationHint: 'Short is the default. Windows controls how long banners stay on screen.',
       durationLong: 'Long',
       durationShort: 'Short',
       silent: 'Mute the toast sound',
@@ -108,6 +108,7 @@ window.__ModuleLoader__.load({
       sendTest: 'Send test notification',
       testing: 'Sending…',
       testOk: 'Test notification sent.',
+      testSkipped: 'Skipped because DeepSeek Harness is in the foreground.',
       testFailed: 'Test notification failed.',
       lastResult: 'Last result',
       logPath: 'Log file',
@@ -174,7 +175,7 @@ window.__ModuleLoader__.load({
       maxInflightHint: '超出的通知会被跳过并记录日志。',
       appearanceTitle: '通知外观',
       duration: '通知停留时长',
-      durationHint: 'long 约 25 秒，short 约 5 秒。',
+      durationHint: '默认使用短通知，实际停留时长由 Windows 决定。',
       durationLong: '长',
       durationShort: '短',
       silent: '静音',
@@ -196,6 +197,7 @@ window.__ModuleLoader__.load({
       sendTest: '发送测试通知',
       testing: '发送中…',
       testOk: '测试通知已发送。',
+      testSkipped: 'DeepSeek Harness 正在前台，已跳过测试通知。',
       testFailed: '测试通知发送失败。',
       lastResult: '最近结果',
       logPath: '日志文件',
@@ -304,8 +306,14 @@ window.__ModuleLoader__.load({
       merged.approvalTools = Array.isArray(merged.approvalTools)
         ? merged.approvalTools.filter((entry) => typeof entry === 'string')
         : []
-      merged.duration = merged.duration === 'short' ? 'short' : 'long'
+      merged.duration = merged.duration === 'long' ? 'long' : 'short'
       return merged
+    }
+
+    function testResultText(t, result) {
+      if (result.skipped === 'foreground') return t('testSkipped')
+      if (result.ok) return t('testOk')
+      return `${t('testFailed')} ${result.error ?? ''}`.trim()
     }
 
     /**
@@ -542,13 +550,11 @@ window.__ModuleLoader__.load({
             body: JSON.stringify({ scene: testScene }),
           })
           const value = await response.json()
-          setTestText(value.ok ? t('testOk') : `${t('testFailed')} ${value.error ?? ''}`.trim())
-          if (value.ok) {
-            fetch('/approval-notify/status', { credentials: 'same-origin' })
-              .then((result) => result.json())
-              .then((next) => setInfo(next))
-              .catch(() => {})
-          }
+          setTestText(testResultText(t, value))
+          fetch('/approval-notify/status', { credentials: 'same-origin' })
+            .then((result) => result.json())
+            .then((next) => setInfo(next))
+            .catch(() => {})
         } catch (error) {
           setTestText(`${t('testFailed')} ${String(error && error.message ? error.message : error)}`.trim())
         } finally {
@@ -789,7 +795,7 @@ window.__ModuleLoader__.load({
             }),
             testText ? h('p', { style: styles.message, key: 'testresult' }, testText) : null,
             info ? h('p', { style: styles.info, key: 'logpath' }, `${t('logPath')}: ${info.logPath ?? ''}`) : null,
-            info && info.lastResult ? h('p', { style: styles.info, key: 'lastresult' }, `${t('lastResult')}: ${info.lastResult.ok ? t('testOk') : t('testFailed')} (${info.lastResult.at ?? ''})`) : null,
+            info && info.lastResult ? h('p', { style: styles.info, key: 'lastresult' }, `${t('lastResult')}: ${testResultText(t, info.lastResult)} (${info.lastResult.at ?? ''})`) : null,
             !info || info.transport !== false ? null : h('p', { style: styles.error, key: 'transport' }, t('transportMissing')),
             checkRow({
               t,
